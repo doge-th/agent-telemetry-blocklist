@@ -1,0 +1,8 @@
+# AI agent telemetry blocklist — generated from apps/*.yaml. Do not edit by hand.
+# Facts and evidence per endpoint live in the repository; blocking covers transmission,
+# not local collection. See the repo README for method and caveats.
+#
+# Opt-in endpoints: blocking these has a functional trade-off.
+#
+# filecdn.minimax.chat  [minimax-code]  App update checks and hot-update manifests (no request body; carries a persistent install id header).
+# 0.0.0.0 filecdn.minimax.chat

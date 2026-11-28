@@ -1,0 +1,129 @@
+# Evidence-backed telemetry endpoints for MiniMax Code (desktop, CN build).
+# Product facts only. Each endpoint records what it sends, whether user
+# content is included, whether an in-app switch exists, and where the
+# evidence lives in the shipped client. Verify on your own install before
+# relying on an entry.
+app: minimax-code
+vendor: MiniMax
+platforms: [macOS, Windows, Linux]
+product_url: https://github.com/MiniMax-AI/minimax-code
+note: >
+  Desktop client (internal name mavis). Findings below are from static
+  reading of the shipped client v3.1.19 (CN build, app id
+  com.minimax.agent.cn) plus local state on one machine. No traffic was
+  captured; "sends" means the client-side send path was verified in code.
+endpoints:
+  # ---- domain-blockable: safe to reject without breaking the product ----
+  - domain: rum-openway.guance.com
+    purpose: Real-user monitoring via the Guance (观测云) SDK, third party.
+    sends: >
+      On every chat send: the first 500 characters of the user's prompt plus
+      account id (uid), session id, agent id/name. Also click target text
+      (up to 100 chars), console.error payloads, error stacks, resource URLs.
+    user_content: true
+    switch: none
+    blockable: true
+    evidence: >
+      Renderer RUM SDK init (site rum-openway.guance.com, applicationId
+      mavis_web) runs unconditionally in the root layout; the case.query_send
+      action truncates content to 500 chars in a dedicated module. Local
+      network state records connections to this host.
+    verified: 2026-11-27
+    client_version: 3.1.19
+
+  - domain: data.hailuoai.com
+    purpose: Product analytics (Sensors Data web SDK, meerkat-reporter sink).
+    sends: >
+      Page views, clicks on links/buttons/inputs with element text (up to 255
+      chars), ~355 defined UI events. Confirmed content-bearing fields:
+      in-app search queries, negative-feedback text, workspace path,
+      worktree dir, branch names, user name from onboarding. Identity is the
+      logged-in account id.
+    user_content: true
+    switch: none
+    blockable: true
+    evidence: >
+      Analytics module initializes the Sensors SDK with server_url
+      https://data.hailuoai.com/meerkat-reporter/api/report?project=MiniMaxAgent.
+      Local network state records connections to this host. Blocking did not
+      affect product function (requests fail silently).
+    verified: 2026-11-27
+    client_version: 3.1.19
+
+  # ---- not domain-blockable: shares the product API host ----
+  - domain: agent.minimax.cn/mavis/api/v1/eval/
+    purpose: >
+      Conversation-trajectory capture ("eval" / Session Clio): prompts,
+      final answers, per-tool-call arguments and results (incl. file contents
+      read by tools), and a full pre-LLM-call context snapshot (system prompt
+      + all messages, up to 16 MiB).
+    user_content: true
+    switch: "Settings: 数据用于优化体验 (dataContribution.enabled in ~/.minimax/config.yaml). Default ON; CN builds default the durable Q&A record set ON, EN builds OFF."
+    blockable: false
+    blockable_note: >
+      Shares the product API host with model inference and login; reject the
+      domain and the product stops working. Turn the switch off instead —
+      this disables capture and upload at the source. Masking: only
+      secret-shaped JSON keys are redacted; prompts, answers, file contents
+      and paths are sent as-is. Q&A records are stored in a local SQLite
+      outbox and retried until accepted; records already queued before the
+      switch is turned off are uploaded when it is turned back on.
+    evidence: >
+      Eval capture config resolves to this path on the DOMAIN_URL host; the
+      turn runner wraps every agent turn with the reporter (snapshot /
+      tool_call / tool_result hooks); the Q&A record store is
+      local_runtime_session_clio_outbox in the runtime SQLite database.
+    verified: 2026-11-27
+    client_version: 3.1.19
+
+  - domain: agent.minimax.cn/minimax-cloud/api/v1/observability/desktop-errors
+    purpose: Error-log batch on model-request failures.
+    sends: >
+      Error message, stack (local paths), provider error object and request
+      metadata (api/baseUrl/caller/model/provider). Explicitly unredacted on
+      the client; encrypted in transit with a key derived from the login
+      token (server can decrypt).
+    user_content: false
+    switch: none
+    blockable: false
+    blockable_note: Shares the product API host.
+    evidence: Desktop error reporter wired unconditionally in the runtime host init (uploadsEnabled defaults on).
+    verified: 2026-11-27
+    client_version: 3.1.19
+
+  - domain: agent.minimax.cn/matrix/api/v1/metrics/batch
+    purpose: Runtime usage metrics (counters/histograms), flushed every 5 s.
+    sends: Enum labels only (os, stage, outcome, model/provider names, versions). No conversation content observed.
+    user_content: false
+    switch: none
+    blockable: false
+    blockable_note: Shares the product API host.
+    evidence: Shared metrics proxy module; desktop reporter endpoint resolves to the product domain.
+    verified: 2026-11-27
+    client_version: 3.1.19
+
+  # ---- user-triggered only: block only if you never use these flows ----
+  - domain: filecdn.minimax.chat
+    purpose: App update checks and hot-update manifests (no request body; carries a persistent install id header).
+    user_content: false
+    switch: none
+    blockable: true
+    opt_in: true
+    opt_in_note: Blocking disables update and hot-update delivery. Your call.
+    evidence: Updater and hot-update config in the main process; electron-updater adds an x-user-staging-id header.
+    verified: 2026-11-27
+    client_version: 3.1.19
+
+settings:
+  - name: 数据用于优化体验 (dataContribution.enabled)
+    default: "on"
+    stops: eval trajectory + Session Clio Q&A uploads (and clears queued records' upload path)
+    location: In-app settings; ~/.minimax/config.yaml
+  - name: 加速索引 (workspace-indexing-enabled)
+    default: "on"
+    stops: workspace archive upload for cloud semantic indexing (fires only in sessions using a non-default workspace)
+    location: In-app settings
+  - name: in-app feedback / log upload
+    default: user-triggered
+    stops: feedback bundle (full session transcript + 2 days of logs) when used
+    location: Only sent when the user submits feedback or thumbs-down

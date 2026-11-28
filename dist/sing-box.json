@@ -1,0 +1,12 @@
+{
+  "_comment": "AI agent telemetry blocklist \u2014 generated from apps/*.yaml. Do not edit by hand.\nFacts and evidence per endpoint live in the repository; blocking covers transmission,\nnot local collection. See the repo README for method and caveats.",
+  "version": 1,
+  "rules": [
+    {
+      "domain": [
+        "rum-openway.guance.com",
+        "data.hailuoai.com"
+      ]
+    }
+  ]
+}

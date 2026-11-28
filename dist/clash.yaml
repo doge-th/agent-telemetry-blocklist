@@ -1,0 +1,6 @@
+# AI agent telemetry blocklist — generated from apps/*.yaml. Do not edit by hand.
+# Facts and evidence per endpoint live in the repository; blocking covers transmission,
+# not local collection. See the repo README for method and caveats.
+payload:
+  - DOMAIN,rum-openway.guance.com
+  - DOMAIN,data.hailuoai.com
