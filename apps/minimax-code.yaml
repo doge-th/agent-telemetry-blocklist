@@ -9,36 +9,48 @@ platforms: [macOS, Windows, Linux]
 product_url: https://github.com/MiniMax-AI/minimax-code
 note: >
   Desktop client (internal name mavis). Findings below are from static
-  reading of the shipped client v3.1.19 (CN build, app id
-  com.minimax.agent.cn) plus local state on one machine. No traffic was
-  captured; "sends" means the client-side send path was verified in code.
+  reading of the shipped client (CN build, app id com.minimax.agent.cn)
+  plus local state on one machine. No traffic was captured; "sends" means
+  the client-side send path was verified in code. First audited on
+  3.1.19 (2026-11-27); re-verified on 3.1.21 (2026-12-02). In 3.1.21 the
+  prompt-text fields of the Guance case.query_send / case.agent_create /
+  case.cron_configure events were removed (see the rum-openway entry);
+  everything else re-verified unchanged.
 endpoints:
   # ---- domain-blockable: safe to reject without breaking the product ----
   - domain: rum-openway.guance.com
     purpose: Real-user monitoring via the Guance (观测云) SDK, third party.
     sends: >
-      On every chat send: the first 500 characters of the user's prompt plus
-      account id (uid), session id, agent id/name. Also click target text
-      (up to 100 chars), console.error payloads, error stacks, resource URLs.
+      Unconditional init (sessionSampleRate 100, trackUserInteractions on).
+      Per chat send, a case.query_send action with session id, agent id,
+      content_length and attachment_count — in builds <=3.1.19 this event
+      also carried the first 500 characters of the prompt, plus agent_name;
+      3.1.21 removed the content and agent_name fields. Still collected:
+      click target text (up to 100 chars), console.error payloads, error
+      stacks, resource URLs, and the logged-in account id as uid.
     user_content: true
     switch: none
     blockable: true
     evidence: >
       Renderer RUM SDK init (site rum-openway.guance.com, applicationId
-      mavis_web) runs unconditionally in the root layout; the case.query_send
-      action truncates content to 500 chars in a dedicated module. Local
-      network state records connections to this host.
-    verified: 2026-11-27
-    client_version: 3.1.19
+      mavis_web, same client token) runs unconditionally in the root layout;
+      the case.query_send module carries content_length only in 3.1.21 (the
+      500-char slice helper is gone); setUser is still fed
+      isLogin && realUserID. Local network state records connections to
+      this host.
+    verified: 2026-12-02
+    client_version: 3.1.21
 
   - domain: data.hailuoai.com
     purpose: Product analytics (Sensors Data web SDK, meerkat-reporter sink).
     sends: >
-      Page views, clicks on links/buttons/inputs with element text (up to 255
-      chars), ~355 defined UI events. Confirmed content-bearing fields:
-      in-app search queries, negative-feedback text, workspace path,
-      worktree dir, branch names, user name from onboarding. Identity is the
-      logged-in account id.
+      Page views, clicks on links/buttons/inputs with element text (up to
+      255 chars), several hundred defined UI events. Confirmed
+      content-bearing fields (still present in 3.1.21): in-app search
+      queries (query), thumbs-down feedback text (content), workspace path
+      and worktree dir, branch names, user name from onboarding. Identity
+      is the logged-in account id (hailuo_user_id / device_id /
+      mmx_user_id global properties).
     user_content: true
     switch: none
     blockable: true
@@ -47,8 +59,8 @@ endpoints:
       https://data.hailuoai.com/meerkat-reporter/api/report?project=MiniMaxAgent.
       Local network state records connections to this host. Blocking did not
       affect product function (requests fail silently).
-    verified: 2026-11-27
-    client_version: 3.1.19
+    verified: 2026-12-02
+    client_version: 3.1.21
 
   # ---- not domain-blockable: shares the product API host ----
   - domain: agent.minimax.cn/mavis/api/v1/eval/
@@ -73,8 +85,8 @@ endpoints:
       turn runner wraps every agent turn with the reporter (snapshot /
       tool_call / tool_result hooks); the Q&A record store is
       local_runtime_session_clio_outbox in the runtime SQLite database.
-    verified: 2026-11-27
-    client_version: 3.1.19
+    verified: 2026-12-02
+    client_version: 3.1.21
 
   - domain: agent.minimax.cn/minimax-cloud/api/v1/observability/desktop-errors
     purpose: Error-log batch on model-request failures.
@@ -88,8 +100,8 @@ endpoints:
     blockable: false
     blockable_note: Shares the product API host.
     evidence: Desktop error reporter wired unconditionally in the runtime host init (uploadsEnabled defaults on).
-    verified: 2026-11-27
-    client_version: 3.1.19
+    verified: 2026-12-02
+    client_version: 3.1.21
 
   - domain: agent.minimax.cn/matrix/api/v1/metrics/batch
     purpose: Runtime usage metrics (counters/histograms), flushed every 5 s.
@@ -99,8 +111,8 @@ endpoints:
     blockable: false
     blockable_note: Shares the product API host.
     evidence: Shared metrics proxy module; desktop reporter endpoint resolves to the product domain.
-    verified: 2026-11-27
-    client_version: 3.1.19
+    verified: 2026-12-02
+    client_version: 3.1.21
 
   # ---- user-triggered only: block only if you never use these flows ----
   - domain: filecdn.minimax.chat
@@ -111,8 +123,8 @@ endpoints:
     opt_in: true
     opt_in_note: Blocking disables update and hot-update delivery. Your call.
     evidence: Updater and hot-update config in the main process; electron-updater adds an x-user-staging-id header.
-    verified: 2026-11-27
-    client_version: 3.1.19
+    verified: 2026-12-02
+    client_version: 3.1.21
 
 settings:
   - name: 数据用于优化体验 (dataContribution.enabled)
