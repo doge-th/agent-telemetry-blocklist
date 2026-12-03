@@ -30,6 +30,13 @@ Only endpoints marked `blockable: true` are emitted. Endpoints that share the
 product API host are deliberately **not** listed — rejecting them would break
 the product; those entries document the in-app switch that stops them instead.
 
+## Full audit report
+
+The complete audit that produced the MiniMax Code entry — method,
+per-endpoint evidence with code locations, and a local-state
+reconciliation — is in [docs/minimax-code-audit-report-zh.md](docs/minimax-code-audit-report-zh.md)
+(PDF: [docs/minimax-code-audit-report-zh.pdf](docs/minimax-code-audit-report-zh.pdf)). Chinese; redacted.
+
 ## Method and caveats
 
 - Findings come from reading the shipped client on the reviewer's own machine
@@ -73,6 +80,12 @@ MIT — see [LICENSE](LICENSE).
 
 只有标记为 `blockable: true` 的端点会生成拦截规则。与产品 API 共用域名的
 端点**故意不列**（拦域名会弄坏产品），那些条目会写明应用内的开关。
+
+## 完整审计报告
+
+产生 MiniMax Code 条目的完整审计——方法、逐端点的证据与代码位置、本机数据
+对账——见 [docs/minimax-code-audit-report-zh.md](docs/minimax-code-audit-report-zh.md)
+（PDF：[docs/minimax-code-audit-report-zh.pdf](docs/minimax-code-audit-report-zh.pdf)）。中文，已脱敏。
 
 ## 方法与局限
 
